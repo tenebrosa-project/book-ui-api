@@ -30,10 +30,14 @@ final class PageButton extends AbstractWidget {
         page.icon().render(g, getX(), getY(), getWidth(), getHeight(), isHoveredOrFocused());
         g.pose().popPose();
         if (isHoveredOrFocused()) {
-            session.tooltip(List.of(
-                    page.title(),
-                    Component.translatable("bookuiapi.hint.toggle").withStyle(ChatFormatting.GRAY),
-                    Component.translatable("bookuiapi.hint.switch").withStyle(ChatFormatting.GRAY)));
+            List<Component> tip = page.buttonTooltip();
+            if (tip == null) {
+                tip = List.of(
+                        page.title(),
+                        Component.translatable("bookuiapi.hint.toggle").withStyle(ChatFormatting.GRAY),
+                        Component.translatable("bookuiapi.hint.switch").withStyle(ChatFormatting.GRAY));
+            }
+            if (!tip.isEmpty()) session.tooltip(tip);
         }
     }
 

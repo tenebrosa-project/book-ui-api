@@ -58,7 +58,9 @@ public final class MyPages {
 }
 ```
 
-Screen pages also need a server/common menu registration via `RegisterPageMenusEvent`, and normal `RegisterMenuScreensEvent` on the client. See `docs/DECISIONS.md` and classes under `ru.b4lmor.bookapi.api` for contracts and gotchas.
+Screen pages also need a server/common menu registration via `RegisterPageMenusEvent`, and normal `RegisterMenuScreensEvent` on the client.
+
+Full usage guide: [`docs/API.md`](docs/API.md). Design notes and gotchas: `docs/DECISIONS.md`.
 
 ## License
 

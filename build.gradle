@@ -14,7 +14,9 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-version = mod_version
+// Archive name gets the Minecraft version suffix, e.g. bookuiapi-1.0.1-1.21.1.jar.
+// mods.toml still uses the plain mod_version (1.0.1) from gradle.properties.
+version = "${mod_version}-${minecraft_version}"
 group = mod_group_id
 
 sourceSets.main.resources {

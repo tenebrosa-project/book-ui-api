@@ -3,6 +3,9 @@ package ru.b4lmor.bookapi.api.client;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * Страница инвентаря (клиентская сторона). Регистрируется в {@link RegisterInventoryPagesEvent}
@@ -17,8 +20,16 @@ public interface InventoryPage {
     /** Уникальный id (дубликат логируется как ошибка и игнорируется). Для SCREEN совпадает с id в RegisterPageMenusEvent. */
     ResourceLocation id();
 
-    /** Название для тултипа кнопки. */
+    /** Название страницы: первая строка стандартного тултипа кнопки (см. {@link #buttonTooltip()}). */
     Component title();
+
+    /**
+     * Строки тултипа кнопки при наведении. {@code null} (по умолчанию) — стандартный вид:
+     * {@link #title()} плюс подсказки "ЛКМ: открыть / закрыть" и "ПКМ: следующая, Shift+ПКМ: предыдущая".
+     * Пустой список — тултипа нет. Список читается в том же кадре, поэтому менять его после возврата не нужно.
+     */
+    @Nullable
+    default List<Component> buttonTooltip() { return null; }
 
     PageIcon icon();
 

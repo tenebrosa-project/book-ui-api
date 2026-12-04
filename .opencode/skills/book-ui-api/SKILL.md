@@ -71,11 +71,14 @@ Important: `RegisterInventoryPagesEvent` is an `IModBusEvent`, so do not specify
 ```java
 package com.example.mymod.client;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import ru.b4lmor.bookapi.api.client.*;
+
+import java.util.List;
 
 public final class MyDictionaryPage implements InventoryPage {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("mymod", "dictionary");
@@ -101,6 +104,16 @@ public final class MyDictionaryPage implements InventoryPage {
     }
 
     @Override public int priority() { return 100; } // Recipes is always first
+
+    // Optional: custom tooltip on the page button (hover).
+    // Default (null) = title + "left click: open / close" + "right click: next / shift+right: previous".
+    // Return an empty list to disable the tooltip entirely.
+    @Override public List<Component> buttonTooltip() {
+        return List.of(
+            Component.translatable("mymod.page.dictionary"),
+            Component.translatable("mymod.page.dictionary.hint").withStyle(ChatFormatting.GRAY),
+            Component.translatable("bookuiapi.hint.toggle").withStyle(ChatFormatting.GRAY));
+    }
 }
 ```
 
@@ -182,6 +195,7 @@ public final class MyDictionaryPanel extends PagePanel {
 
 - **State across resize**: the panel is recreated. Store scroll/query/selection in `ctx().state(MyState.class, MyState::new)`.
 - **Tooltips**: use `ctx().tooltip(...)` / `ctx().tooltip(stack)`. The core renders them in `ScreenEvent.Render.Post`, above slots.
+- **Button tooltip**: override `InventoryPage.buttonTooltip()` to replace the hover text on the page button. `null` (default) = `title()` + navigation hints; empty list = no tooltip.
 - **Child widgets**: add via `addChild(...)`, clear via `clearChildren()`. Do not mutate the child list directly.
 - **Background**: `BookBackground` (147x166, recipe book style) is drawn by default. You can override `drawsBackground()`.
 - **Keyboard**: `capturesKeyboard()` is true by default when focus is in an `EditBox`. Esc always passes through. Do not manually intercept E/digits.
