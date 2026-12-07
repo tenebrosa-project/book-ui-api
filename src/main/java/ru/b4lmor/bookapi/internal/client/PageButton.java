@@ -29,7 +29,8 @@ final class PageButton extends AbstractWidget {
         g.pose().translate(0, 0, 200); // над панелью (в узком окне они перекрываются)
         page.icon().render(g, getX(), getY(), getWidth(), getHeight(), isHoveredOrFocused());
         g.pose().popPose();
-        if (isHoveredOrFocused()) {
+        boolean overButton = mx >= getX() && mx < getX() + getWidth() && my >= getY() && my < getY() + getHeight();
+        if (overButton) {
             List<Component> tip = page.buttonTooltip();
             if (tip == null) {
                 tip = List.of(

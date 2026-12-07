@@ -3,6 +3,8 @@
 NeoForge 1.21.1 library mod that turns the vanilla recipe book button into a page switcher.  
 LMB toggles the active page, RMB/Shift+RMB cycles pages. The vanilla recipe book remains available by default; other mods can add pages through the API.
 
+Project vision: [`docs/VISION.md`](docs/VISION.md). User stories and acceptance criteria: [`docs/USER_STORIES.md`](docs/USER_STORIES.md).
+
 ## Features
 
 - **Panel pages**: render custom UI in the inventory recipe-book area.

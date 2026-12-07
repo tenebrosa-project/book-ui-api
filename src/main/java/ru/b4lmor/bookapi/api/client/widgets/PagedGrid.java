@@ -3,8 +3,10 @@ package ru.b4lmor.bookapi.api.client.widgets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import ru.b4lmor.bookapi.api.client.PageContext;
 
@@ -76,8 +78,16 @@ public final class PagedGrid<T> {
 
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0) return false;
-        if (page > 0 && over(mx, my, backX())) { setPage(page - 1); return true; }
-        if (page < pageCount() - 1 && over(mx, my, fwdX())) { setPage(page + 1); return true; }
+        if (page > 0 && over(mx, my, backX())) {
+            setPage(page - 1);
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            return true;
+        }
+        if (page < pageCount() - 1 && over(mx, my, fwdX())) {
+            setPage(page + 1);
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            return true;
+        }
         int per = cols * rows, from = page * per;
         for (int s = 0; s < per && from + s < items.size(); s++) {
             int cx = x + cell * (s % cols), cy = y + cell * (s / cols);
@@ -91,7 +101,11 @@ public final class PagedGrid<T> {
 
     public boolean mouseScrolled(double mx, double my, double dy) {
         if (mx < x || mx >= x + cols * cell || my < y || my >= navY() + 17) return false;
+        int before = page;
         setPage(page + (dy > 0 ? -1 : 1));
+        if (page != before) {
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
+        }
         return true;
     }
 }

@@ -68,6 +68,7 @@ final class PageSession implements PageContext {
 
     static void attach(ScreenEvent.Init.Post e, AbstractContainerScreen<?> screen) {
         current = null;
+        PageState.tooltip = null;
         PageRegistry.ensureLoaded();
         if (Minecraft.getInstance().player == null) return;
 

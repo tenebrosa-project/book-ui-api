@@ -507,4 +507,4 @@ An existing file is not overwritten with new defaults: delete it or edit it manu
 - [ ] For SCREEN: the `DeferredRegister` is attached to the bus, the screen is registered, and the menu uses real
       slots.
 - [ ] Localization and icons are added.
-- [ ] `./gradlew build` passes, and the manual checklist in `docs/TEST_CHECKLIST.md` is done.
+- [ ] `./gradlew build` passes; behavior verified against `docs/USER_STORIES.md` acceptance criteria.
