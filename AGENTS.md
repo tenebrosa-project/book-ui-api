@@ -2,7 +2,7 @@
 
 ## Project
 - NeoForge mod for Minecraft 1.21.1 using ModDevGradle (`net.neoforged.moddev`); Java 21 toolchain.
-- Gradle wrapper checked in (`gradle/wrapper/gradle-wrapper.properties`, Gradle 9.2.1). Not a git repo; no CI/workflow config.
+- Gradle wrapper checked in (`gradle/wrapper/gradle-wrapper.properties`, Gradle 9.2.1). Git repo (`tenebrosa-project/book-ui-api`) with `.github/workflows/build.yml`.
 
 ## Commands
 - Build: `./gradlew build`
@@ -22,7 +22,7 @@
 
 ## Gotchas
 - This mod is API-only UI infrastructure. Built-in feature pages (player statistics, no-crafting inventory page) were moved out to separate mods.
-- Prefer executable config and source over docs. Usage guide in `docs/API.md`; draft notes in `docs/DECISIONS.md` and `docs/TEST_CHECKLIST.md`; verify against current code before relying on them.
+- All user and developer documentation lives in `README.md` (standard structure) and `CHANGELOG.md`; separate documentation files (`docs/*.md`, etc.) are forbidden. See root `AGENTS.md` for the workspace standard.
 - When changing mod identity, update `gradle.properties` and keep consistent: `BookUIAPI.MODID`, Java package/group, resource namespaces (`assets/bookuiapi`, lang keys, textures), mixin config name/package, and template refs.
 - Client config is small: `disableRecipeBook=false` and `rememberLastPage=true` by default. Existing `config/bookuiapi-client.toml` keeps old values; delete it or manually edit when defaults change.
 - Project license is MIT (`LICENSE`); `mod_license` in `gradle.properties` should stay aligned.

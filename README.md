@@ -1,33 +1,23 @@
-# Book UI API — Developer Guide
+# Book UI API
 
-NeoForge 1.21.1 (Java 21). Turns the vanilla recipe book button into a page switcher so your mod can
-add inventory pages without patching vanilla screens.
+[![Release](https://img.shields.io/github/v/release/tenebrosa-project/book-ui-api?label=version)](https://github.com/tenebrosa-project/book-ui-api/releases)
+[![Build](https://github.com/tenebrosa-project/book-ui-api/actions/workflows/build.yml/badge.svg)](https://github.com/tenebrosa-project/book-ui-api/actions/workflows/build.yml)
+[![License](https://img.shields.io/github/license/tenebrosa-project/book-ui-api)](LICENSE)
+[![CurseForge](https://img.shields.io/badge/CurseForge-Download-orange?logo=curseforge)](https://www.curseforge.com/minecraft/mc-mods/book-ui-api)
 
-- LMB on the button opens/closes the active page; RMB / Shift+RMB cycles pages.
-- Vanilla recipe book stays available by default.
-- The library is infrastructure: you bring the page, the button/icon/tooltip/cycle/resize behavior is
-  handled for you.
+A NeoForge library mod that turns the vanilla recipe book button into a page switcher, so other mods can add inventory pages without patching vanilla screens. It is infrastructure, not a feature pack: the switching UX, layout, input handling, and a clean client/server API are provided here, while the actual pages come from other mods.
 
-**Changelog:** [CHANGELOG.md](CHANGELOG.md). Full reference: [docs/API.md](docs/API.md).
+[Changelog](CHANGELOG.md)
 
-## How to depend on it
+## Overview
 
-CurseForge / Modrinth: install `bookuiapi` and require it:
+The built-in `Recipes` page (`bookuiapi:recipes`) wraps the vanilla recipe book. If no other pages are registered, behavior stays fully vanilla.
 
-```toml
-# neoforge.mods.toml of your mod
-[[dependencies.my_mod]]
-modId="bookuiapi"
-mandatory=true
-versionRange="[1.0.2,)"
-ordering=NONE
-side=BOTH
-```
+Button controls:
 
-Public API: `ru.b4lmor.bookapi.api` (common/server) and `ru.b4lmor.bookapi.api.client` (client).
-`ru.b4lmor.bookapi.internal.*` is not API.
-
-## Two page kinds
+- **LMB** — open/close the active page; on a SCREEN page's own screen, return to the inventory.
+- **RMB** — next page; **Shift+RMB** — previous page.
+- Cycle order is defined by `priority()` (lower first); `Recipes` is always first.
 
 | | PANEL | SCREEN |
 |---|---|---|
@@ -35,13 +25,96 @@ Public API: `ru.b4lmor.bookapi.api` (common/server) and `ru.b4lmor.bookapi.api.c
 | Sides | Client-only | Client + server |
 | Use when | List, grid, preview, stats — fits beside the inventory | You need a real `AbstractContainerMenu` / custom screen |
 
-Availability: PANEL works on screens that implement `RecipeUpdateListener` (inventory, crafting table,
-furnace, smoker, blast furnace). SCREEN works in the regular `InventoryScreen` and on its own screen.
-Creative inventory is not supported.
+### Features
 
-## PANEL page
+- Two page kinds: PANEL (inventory-side panel) and SCREEN (full menu/screen replacement).
+- Simple registration events on the right side, with safe server validation for SCREEN pages.
+- Deferred tooltips rendered above slots and durability bars, plus custom button tooltips.
+- Resize-safe state, narrow-window support, and sensible click/keyboard handling.
+- Built-in UI widgets: scroll area, paged grid, icon button, entity preview, book background.
+- Client config to hide the vanilla recipe book and reopen the last SCREEN page with E.
 
-### 1. Register the page (client MOD bus)
+## Requirements
+
+- Minecraft `1.21.1`
+- NeoForge `21.1.268+`
+- No other mods are required.
+- PANEL pages are client-side; SCREEN pages require the mod on both the client and the server.
+
+## Configuration
+
+Existing config files are not overwritten with new defaults — delete the file or edit it manually after an update.
+
+### Client config
+
+`config/bookuiapi-client.toml` (created on first launch):
+
+```toml
+disableRecipeBook = false
+rememberLastPage = true
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `disableRecipeBook` | `false` | Hide the vanilla recipe book button and panel completely. PANEL pages still work on recipe-book-capable screens; if no pages exist, the button disappears. |
+| `rememberLastPage` | `true` | Pressing E in the inventory reopens the last SCREEN page (the inventory frame is hidden for up to 1.5 s while waiting for the server; a refusal keeps you in the inventory). |
+
+## API / For Mod Developers
+
+Only the `ru.b4lmor.bookapi.api` (common/server) and `ru.b4lmor.bookapi.api.client` (client) packages are public API. Everything under `ru.b4lmor.bookapi.internal.*` is internal and may change without notice.
+
+### Public API
+
+Page model:
+
+- **PANEL** (`PageKind.PANEL`) — a client-only panel in the recipe book area. Offered only on screens implementing `RecipeUpdateListener` (inventory, crafting table, furnace, smoker, blast furnace) and only if `supports(screen)` returns `true`.
+- **SCREEN** (`PageKind.SCREEN`) — a full inventory replacement backed by a real `MenuType`/menu/screen pair. Offered only in the regular `InventoryScreen` and on its own screen.
+- The creative inventory is not supported.
+
+`InventoryPage` methods:
+
+| Method | Purpose |
+| --- | --- |
+| `id()` | Unique id. For SCREEN it must match the id used in `RegisterPageMenusEvent`. |
+| `title()` | Page name: first line of the default button tooltip and the button narration text. |
+| `buttonTooltip()` | Custom button hover tooltip. `null` — default view (`title()` + LMB/RMB hints); empty list — no tooltip; otherwise exactly your lines. |
+| `icon()` | 20×18 icon (`PageIcon.texture` or `PageIcon.sprite`). |
+| `kind()` | `PANEL` or `SCREEN`. |
+| `priority()` | Cycle order; lower comes first. |
+| `supports(screen)` | Whether the page is available on this screen. Called often — keep it lightweight. |
+| `createPanel(ctx)` | Creates the PANEL page's panel on every screen (re)init, including resize. |
+| `ownsScreen(screen)` | SCREEN only: whether the page owns this screen. The core places the button on such screens. |
+| `buttonX/Y(screen)` | SCREEN only: button position on the page's own screen. |
+
+`PageContext` gives you `screen()`, `x()/y()/width()/height()` (147×166 frame), `narrow()`, `tooltip(...)`, and `state(type, factory)`:
+
+| Method | Purpose |
+| --- | --- |
+| `screen()` | Host screen. |
+| `x()`, `y()`, `width()`, `height()` | Panel bounds: 147×166 (same as the recipe book). |
+| `narrow()` | `true` when the window is narrower than 379 px: the panel overlays the inventory, no shift. |
+| `tooltip(List<? extends Component>)` | Deferred tooltip. Rendered in `ScreenEvent.Render.Post`, above slots and durability bars. |
+| `tooltip(ItemStack)` | Deferred vanilla item tooltip. |
+| `tooltip(Consumer<GuiGraphics>)` | Custom tooltip rendering (you handle mouse coordinates yourself). |
+| `state(Class<T>, Supplier<T>)` | State object per page + type; lives until logout and survives resize. |
+
+Only the last tooltip request per frame is kept. Call it while the panel is rendering.
+
+Built-in widgets (`ru.b4lmor.bookapi.api.client.widgets`):
+
+| Class | Description |
+| --- | --- |
+| `BookBackground` | Recipe book background (`WIDTH=147`, `HEIGHT=166`), `render(g, x, y)`. |
+| `ScrollArea` | Vertical scrolling: viewport, scrollbar, wheel, dragging. Call `begin(g)`/`end(g)` and offset content by `-offset()`. |
+| `PagedGrid<T>` | Paged grid with recipe-book slots, arrows, wheel, and cell tooltips. Not a child widget — the panel forwards events. |
+| `IconButton` | GUI-sprite button (normal + hovered) with a tooltip. |
+| `EntityPreview` | Renders an entity inside a GUI area (player/mob preview). |
+
+`ScrollArea` and `PagedGrid` are not added via `addChild` — forward their events manually from the panel.
+
+### Usage examples
+
+**PANEL page — registration (client MOD bus):**
 
 ```java
 @EventBusSubscriber(modid = MyMod.MODID, value = Dist.CLIENT)
@@ -53,21 +126,20 @@ public final class MyPages {
 }
 ```
 
-`RegisterInventoryPagesEvent` is an `IModBusEvent` — do not pass `bus = ...`.
-
-### 2. Implement InventoryPage
+**PANEL page — `InventoryPage`:**
 
 ```java
 public final class BestiaryPage implements InventoryPage {
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("mymod", "bestiary");
+    private static final ResourceLocation ID =
+            ResourceLocation.fromNamespaceAndPath(MyMod.MODID, "bestiary");
 
     @Override public ResourceLocation id() { return ID; }
     @Override public Component title() { return Component.translatable("mymod.bestiary"); }
 
     @Override public PageIcon icon() {
         return PageIcon.texture(
-            ResourceLocation.fromNamespaceAndPath("mymod", "textures/gui/pages/bestiary.png"),
-            ResourceLocation.fromNamespaceAndPath("mymod", "textures/gui/pages/bestiary_hovered.png"));
+            ResourceLocation.fromNamespaceAndPath(MyMod.MODID, "textures/gui/pages/bestiary.png"),
+            ResourceLocation.fromNamespaceAndPath(MyMod.MODID, "textures/gui/pages/bestiary_hovered.png"));
     }
 
     @Override public PageKind kind() { return PageKind.PANEL; }
@@ -80,14 +152,7 @@ public final class BestiaryPage implements InventoryPage {
 }
 ```
 
-Notes:
-
-- `id()` must be unique. A duplicate is logged and ignored (first registration wins).
-- `supports(screen)` is called often — keep it cheap.
-- `icon()`: `PageIcon.texture(normal, hovered)` — 20×18 PNG. `PageIcon.sprite(normal, hovered)` — GUI
-  sprite (path without `textures/` and `.png`, e.g. `minecraft:recipe_book/button`).
-- `buttonTooltip()` (default `null`): `null` = `title()` + navigation hints; `List.of()` = no tooltip;
-  non-empty list = exactly your lines. The tooltip is shown only while the mouse is over the button.
+**Custom button tooltip** (`buttonTooltip()`): `null` = `title()` + navigation hints; `List.of()` = no tooltip; a non-empty list = exactly your lines. The tooltip is shown only while the mouse is over the button.
 
 ```java
 @Override
@@ -98,26 +163,23 @@ public List<Component> buttonTooltip() {
 }
 ```
 
-### 3. Implement PagePanel
+**PANEL page — `PagePanel`:** the core draws the background (147×166) and child widgets, consumes clicks/scroll inside the panel so the carried item is not dropped, replaces the child list instead of mutating it, and captures keyboard input (E, hotbar digits) only while `capturesKeyboard()` is true (by default when an `EditBox` has focus; Esc always passes through). Render order: background → `renderContent` → child widgets. The panel is recreated on every resize, so keep scroll/query/selection in `ctx().state(...)`.
 
 ```java
 public final class BestiaryPanel extends PagePanel {
-    // State lives outside the panel: the panel is recreated on every screen resize.
     private static final class State { double scroll; String selected = ""; }
 
     private State st;
     private ScrollArea area;
 
-    @Override
-    protected void init() {
-        st = ctx().state(State.class, State::new); // one instance per page+type, kept until world exit
+    @Override protected void init() {
+        st = ctx().state(State.class, State::new); // one instance per page+type, kept until logout
         area = new ScrollArea(ctx().x() + 9, ctx().y() + 22, 129, 134);
         area.setOffset(st.scroll);
         area.setContentHeight(600);
     }
 
-    @Override
-    protected void renderContent(GuiGraphics g, int mx, int my, float pt) {
+    @Override protected void renderContent(GuiGraphics g, int mx, int my, float pt) {
         st.scroll = area.offset();
         var font = Minecraft.getInstance().font;
         g.drawString(font, Component.translatable("mymod.bestiary"),
@@ -125,13 +187,13 @@ public final class BestiaryPanel extends PagePanel {
 
         area.begin(g);
         int top = area.y() - area.offset();
-        // draw content shifted by top / -area.offset()
         g.drawString(font, "Wolf", area.x() + 2, top + 2, 0x404040, false);
         area.end(g);
 
         // Tooltips: ALWAYS via ctx().tooltip(...). Never render tooltip directly from the panel.
         if (isMouseOverEntry(mx, my)) {
-            ctx().tooltip(List.of(Component.literal("Wolf"), Component.literal("neutral").withStyle(ChatFormatting.GRAY)));
+            ctx().tooltip(List.of(Component.literal("Wolf"),
+                    Component.literal("neutral").withStyle(ChatFormatting.GRAY)));
         }
     }
 
@@ -150,46 +212,21 @@ public final class BestiaryPanel extends PagePanel {
 }
 ```
 
-Rules:
+**`PagedGrid<T>`:**
 
-- **Resize-safe state**: panel fields are lost on resize. Keep scroll/query/selection in
-  `ctx().state(MyState.class, MyState::new)`.
-- **Tooltips**: use `ctx().tooltip(lines)` / `ctx().tooltip(itemStack)` / `ctx().tooltip(g -> ...)`.
-  They are rendered in `ScreenEvent.Render.Post` (above slots and durability bars). Direct
-  `renderTooltip` from a panel renders under slots.
-- **Children**: add with `addChild(widget)`, clear with `clearChildren()`. Do not mutate the list.
-- **Clicks/scroll** inside the panel are consumed so the carried item is not dropped.
-- **Keyboard**: captured only while an `EditBox` has focus (E and hotbar digits don't reach the screen).
-  Esc always passes through. Override `capturesKeyboard()` to change this.
-- **Background**: drawn by the core (recipe-book style). Override `drawsBackground()` to return `false`
-  to draw your own.
-- **Narrow window** (`< 379` px): `ctx().narrow()` is `true` and the panel overlays the inventory
-  instead of shifting it.
+```java
+PagedGrid<ItemStack> grid = new PagedGrid<>(
+        ctx(), gridX, gridY, 5, 4, 18,
+        (g, stack, x, y, size) -> g.renderItem(stack, x + 1, y + 1),
+        stack -> open(stack),
+        stack -> Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
 
-`PageContext` gives you: `screen()`, `x()/y()/width()/height()` (147×166 frame), `narrow()`,
-`tooltip(...)`, `state(type, factory)`.
+grid.setItems(items);
+grid.render(g, mx, my);
+// forward mouseClicked / mouseScrolled from the panel
+```
 
-## Built-in widgets
-
-`ru.b4lmor.bookapi.api.client.widgets`:
-
-- **`ScrollArea`** — vertical scroll with scrollbar/wheel/drag. Call `begin(g)`, draw content shifted by
-  `-offset()`, call `end(g)`. Forward mouse events (see example). Not a child widget.
-- **`PagedGrid<T>`** — paged grid with recipe-book slots, prev/next arrows, wheel and per-cell tooltips.
-  Not a child widget; call `render`/`mouseClicked`/`mouseScrolled` from the panel.
-  ```java
-  PagedGrid<ItemStack> grid = new PagedGrid<>(ctx(), x, y, cols, rows, cell,
-          (g, stack, gx, gy, size) -> g.renderItem(stack, gx + 1, gy + 1),
-          stack -> open(stack),
-          stack -> Screen.getTooltipFromItem(Minecraft.getInstance(), stack));
-  ```
-- **`IconButton`** — GUI-sprite button with tooltip (`addChild(...)`).
-- **`EntityPreview`** — renders a living entity inside a rectangle.
-- **`BookBackground`** — the 147×166 recipe-book background (`render(g, x, y)`).
-
-## SCREEN page
-
-Full inventory replacement. Requires four parts.
+**SCREEN page — four parts:**
 
 ```java
 // 1) Common: menu type (attach the DeferredRegister to the mod bus in your constructor)
@@ -207,7 +244,8 @@ public MyMod(IEventBus modBus) {
 // 2) Common/server: page id -> MenuProvider (lazy, fired on the first request)
 @EventBusSubscriber(modid = MyMod.MODID)
 public final class MyPageMenus {
-    public static final ResourceLocation PAGE_ID = ResourceLocation.fromNamespaceAndPath(MyMod.MODID, "my_page");
+    public static final ResourceLocation PAGE_ID =
+            ResourceLocation.fromNamespaceAndPath(MyMod.MODID, "my_page");
 
     @SubscribeEvent
     static void menus(RegisterPageMenusEvent e) {
@@ -243,50 +281,53 @@ public final class MyPage implements InventoryPage {
 }
 ```
 
-SCREEN rules:
+**SCREEN rules:**
 
-- `id()` must match the server registration.
-- The menu must use the player's **real** `Inventory` slots, not copies. The core moves the carried
-  item itself — do not touch `setCarried`.
-- On its own screen the core places the button: LMB returns to inventory, RMB/Shift+RMB cycles.
-- The server ignores requests when the player is dead/creative/spectator, a foreign container is open,
-  the page is unknown, or the factory returns `null`.
-- Not available in creative.
+- The client page's `id()` must match the server registration.
+- The menu must use the player's **real** `Inventory` slots, not copies. The core moves the carried item itself — do not touch `setCarried` without a reason.
+- On its own screen, the core places the button: LMB returns to the inventory, RMB/Shift+RMB cycles.
+- The server ignores requests when the player is dead/creative/spectator, a foreign container is open, the page is unknown, or the factory returns `null`.
+- Closing with E/Esc works like vanilla; SCREEN pages are not available in creative.
 
-## Client config
+**Icons and resources:** `PageIcon.texture(normalPng, hoveredPng)` expects 20×18 PNGs (`<modid>:textures/gui/pages/my.png`); `PageIcon.sprite(normalSprite, hoveredSprite)` uses GUI sprite paths without `textures/` and `.png` (e.g. `minecraft:recipe_book/button`). Add localization keys such as `<modid>.page.<name>` and `<modid>.page.<name>.hint` to your `lang` files.
 
-`config/bookuiapi-client.toml` (created on first launch):
+### Events
 
-```toml
-disableRecipeBook = false   # hide the vanilla recipe book button/panel completely
-rememberLastPage = true     # E reopens the last SCREEN page
-```
+| Event | Bus | Side | When it fires |
+| --- | --- | --- | --- |
+| `ru.b4lmor.bookapi.api.client.RegisterInventoryPagesEvent` | MOD | client | lazily, on the first screen init |
+| `ru.b4lmor.bookapi.api.RegisterPageMenusEvent` | MOD | server | lazily, on the first SCREEN page request |
 
-`disableRecipeBook` only removes the recipe book; PANEL pages still work on recipe-book-capable screens.
-If no pages exist, the button just disappears. `rememberLastPage` reopens the last SCREEN page with E
-(the inventory frame is hidden for up to 1.5 s while waiting for the server; refusal keeps you in the
-inventory). Existing config files keep their old values — delete or edit manually.
+`RegisterInventoryPagesEvent` is an `IModBusEvent` — do not pass `bus = ...`.
 
-## Common mistakes
+## How it works
 
-- Importing `api.client.*` from common/server code — not allowed (split client and common).
-- Forgetting `MENUS.register(modBus)` — `Trying to access unbound value`.
-- `id()` mismatch between client and server, or `ownsScreen` not matching the actual screen.
+- Registration events fire lazily: pages on the first screen init, server menus on the first SCREEN page request.
+- Page cycling uses `priority()`, with `Recipes` always first; page-switching carries the open state over to the new panel.
+- The panel is recreated on every resize, so persistent state lives in `ctx().state(...)`.
+- Regular window: with a panel open, the inventory shifts right like with the recipe book. Narrow window (<379 px): `ctx().narrow() == true`, the panel overlays the inventory and nothing shifts, while the button stays clickable.
+- Tooltips from `ctx().tooltip(...)` are rendered in `ScreenEvent.Render.Post`, above slots and durability bars; direct `renderTooltip` from a panel would render under slots.
+
+## Limitations & compatibility
+
+- Creative inventory is not supported.
+- PANEL pages are available only on screens implementing `RecipeUpdateListener`.
+- SCREEN pages are available only in the regular `InventoryScreen` and on their own screens.
+- One page per `id` (duplicates are logged and ignored, first registration wins).
+- Active page and open state are not persisted across game restarts (reset on logout).
+- Only the cycle switcher exists; there is no public API yet to replace it with a page-selection menu.
+
+### Common mistakes
+
+- Importing `api.client.*` from common/server code — not allowed; keep client and common split.
+- Forgetting `MENUS.register(modBus)` — `Trying to access unbound value` when opening.
+- `ownsScreen(...)` not matching the actual screen — the core cannot tell that the screen belongs to the page.
 - Storing state in panel fields — lost on resize; use `ctx().state(...)`.
-- Rendering tooltips directly from a panel — they render under slots; use `ctx().tooltip(...)`.
+- Calling `renderTooltip` directly from a panel — renders under slots; use `ctx().tooltip(...)`.
 - Menu built from inventory copies — dupes/desync; use real `Inventory` slots.
-- Heavy logic in `supports()` — it's called while computing available pages.
+- Different enable conditions on client and server for a SCREEN page.
+- Heavy logic in `supports(...)` — it is called whenever available pages are determined.
 
-## Limits
+## License
 
-- Creative inventory: not supported.
-- PANEL: only on `RecipeUpdateListener` screens. SCREEN: only in regular inventory and on its own screen.
-- One page per `id` (duplicates logged, first wins).
-- Open state and last page are not persisted across game restarts.
-- Only the cycle switcher exists; there is no public page-selection menu API yet.
-
-## More
-
-- [docs/API.md](docs/API.md) — full reference (all methods and edge cases)
-- [docs/USER_STORIES.md](docs/USER_STORIES.md) — behavior and acceptance criteria
-- [docs/VISION.md](docs/VISION.md) — project scope
+MIT — see [LICENSE](LICENSE).

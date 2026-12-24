@@ -8,6 +8,12 @@ version on the jar file, not part of the semver version.
 
 ## [Unreleased]
 
+### Documentation
+
+- Standardized `README.md` and `CHANGELOG.md` to the workspace documentation format; merged `docs/API.md` and
+  `docs/VISION.md` into `README.md` and removed the separate docs.
+- Added the GitHub Actions `build.yml` workflow and build badge to `README.md`.
+
 ## [1.0.2] - 2026-12-07
 
 ### Fixed
@@ -24,9 +30,6 @@ version on the jar file, not part of the semver version.
   - `null` — legacy default view (`title()` + "LMB: open / close" and "RMB / Shift+RMB" hints);
   - empty list — no tooltip;
   - otherwise the page fully controls the lines (navigation hints can be omitted/modified).
-- `docs/API.md` — full usage guide (PANEL/SCREEN pages, widgets, tooltips, config, limits, checklist).
-- `docs/VISION.md` — short mod vision and main features.
-- `docs/USER_STORIES.md` — user stories with acceptance criteria.
 
 ### Changed
 
@@ -36,10 +39,12 @@ version on the jar file, not part of the semver version.
 
 ### Documentation
 
-- `README.md` links `docs/VISION.md`, `docs/USER_STORIES.md`, and `docs/API.md`.
-- `AGENTS.md` documents `docs/API.md`.
+- Full usage guide (PANEL/SCREEN pages, widgets, tooltips, config, limits), vision, and acceptance criteria are
+  consolidated in `README.md`.
 
 ## [1.0.0] - 2025-01-01
+
+### Added
 
 - Initial release: recipe book button page switcher (LMB toggle, RMB/Shift+RMB cycle), PANEL and SCREEN pages,
   client registration (`RegisterInventoryPagesEvent`), server menu registration (`RegisterPageMenusEvent`),
